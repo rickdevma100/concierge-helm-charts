@@ -14,17 +14,17 @@ storageClass: microk8s-hostpath
 
 platform:
   namespace: concierge-platform
-  openbaoServer: "http://openbao.concierge-platform.svc.cluster.local:8200"
+  openbaoServer: "http://concierge-openbao.concierge-platform.svc.cluster.local:8200"
   openbaoKvPath: "secret"
   openbaoAuthMountPath: "kubernetes"
   llmRouterUrl: "http://llm-router.concierge-platform.svc.cluster.local:8080/v1"
-  minioEndpoint: "http://minio.concierge-platform.svc.cluster.local:9000"
+  minioEndpoint: "http://concierge-minio.concierge-platform.svc.cluster.local:9000"
   searxngUrl: "http://searxng.concierge-platform.svc.cluster.local:8080"
   oauthRelayUrl: "https://auth.concierge.example.com/google/callback"
 
 llm:
-  model: "local-default"
-  embeddingModel: "local-embed"
+  model: "gemma-4-E4B-it-Q4_K_M.gguf"
+  embeddingModel: "BAAI/bge-small-en-v1.5"
   cloudFallbackEnabled: false
   cloudFallbackProvider: ""
 
@@ -58,7 +58,7 @@ mcpSuite:
       memory: 256Mi
     limits:
       cpu: "1"
-      memory: 768Mi
+      memory: 1Gi
 
 postgres:
   image:
@@ -89,7 +89,7 @@ redis:
       memory: 384Mi
 
 backup:
-  enabled: true
+  enabled: false
   schedule: "0 3 * * *"
   image: postgres:16-alpine
   mcImage: minio/mc:RELEASE.2025-02-21T16-00-46Z
