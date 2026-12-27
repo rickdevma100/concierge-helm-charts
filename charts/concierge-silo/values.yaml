@@ -1,0 +1,129 @@
+tenantSlug: example
+namespacePrefix: concierge
+clientName: "Example Client"
+timezone: "Asia/Kolkata"
+tier: standard
+
+baseDomain: concierge.example.com
+ingress:
+  enabled: true
+  ingressClassName: public
+  host: "" # Defaults to <tenantSlug>.<baseDomain>
+
+storageClass: microk8s-hostpath
+
+platform:
+  namespace: concierge-platform
+  openbaoServer: "http://openbao.concierge-platform.svc.cluster.local:8200"
+  openbaoKvPath: "secret"
+  openbaoAuthMountPath: "kubernetes"
+  llmRouterUrl: "http://llm-router.concierge-platform.svc.cluster.local:8080/v1"
+  minioEndpoint: "http://minio.concierge-platform.svc.cluster.local:9000"
+  searxngUrl: "http://searxng.concierge-platform.svc.cluster.local:8080"
+  oauthRelayUrl: "https://auth.concierge.example.com/google/callback"
+
+llm:
+  model: "local-default"
+  embeddingModel: "local-embed"
+  cloudFallbackEnabled: false
+  cloudFallbackProvider: ""
+
+hermes:
+  image:
+    repository: ghcr.io/rickdevma100/concierge-hermes-hardened
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 9119
+  storageSize: 5Gi
+  telegramEnabled: true
+  whatsappEnabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+mcpSuite:
+  image:
+    repository: ghcr.io/rickdevma100/concierge-mcp-suite
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+
+postgres:
+  image:
+    repository: pgvector/pgvector
+    tag: pg16
+  database: concierge
+  user: concierge
+  storageSize: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+redis:
+  image:
+    repository: redis
+    tag: 7-alpine
+  storageSize: 2Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+backup:
+  enabled: true
+  schedule: "0 3 * * *"
+  image: postgres:16-alpine
+  mcImage: minio/mc:RELEASE.2025-02-21T16-00-46Z
+
+# V1 Core 4 enabled; V2 optional modules gated per tenant
+modules:
+  productivity:
+    enabled: true
+  finance:
+    enabled: true
+    defaultCurrency: "INR"
+  research:
+    enabled: true
+  dailyLife:
+    enabled: true
+    morningBriefingCron: "0 8 * * *"
+    city: "Bengaluru"
+  shopping:
+    enabled: false
+    image:
+      repository: ghcr.io/rickdevma100/concierge-mcp-shopping
+      tag: latest
+    profileStorageSize: 2Gi
+  homeAssistant:
+    enabled: false
+    image:
+      repository: ghcr.io/rickdevma100/concierge-mcp-homeassistant
+      tag: latest
+    baseUrl: ""
+    allowedEntities: []
+
+quota:
+  requestsCpu: "2"
+  requestsMemory: "3Gi"
+  limitsCpu: "4"
+  limitsMemory: "6Gi"
+  pvcs: "5"

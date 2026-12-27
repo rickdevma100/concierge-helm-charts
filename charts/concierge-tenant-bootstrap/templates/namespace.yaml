@@ -1,0 +1,12 @@
+{{- $ns := printf "%s-%s" .Values.namespacePrefix .Values.tenantSlug -}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    app.kubernetes.io/managed-by: argocd
+    concierge.io/tenant: {{ .Values.tenantSlug | quote }}
+    concierge.io/tier: {{ .Values.tier | quote }}
+    pod-security.kubernetes.io/enforce: {{ .Values.podSecurity.enforce | quote }}
+    pod-security.kubernetes.io/warn: {{ .Values.podSecurity.warn | quote }}
+    pod-security.kubernetes.io/audit: {{ .Values.podSecurity.audit | quote }}

@@ -1,0 +1,95 @@
+{{- if .Values.backup.enabled }}
+{{- $ns := include "concierge-silo.namespace" . -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: daily-db-backup
+  namespace: {{ $ns }}
+  labels:
+    app: daily-db-backup
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: daily-db-backup
+            {{- include "concierge-silo.labels" . | nindent 12 }}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+          initContainers:
+            - name: pg-dump
+              image: {{ .Values.backup.image }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  TS=$(date -u +%Y%m%dT%H%M%SZ)
+                  PGPASSWORD="$POSTGRES_PASSWORD" pg_dump \
+                    -h "postgres.{{ $ns }}.svc.cluster.local" \
+                    -U {{ .Values.postgres.user | quote }} \
+                    -d {{ .Values.postgres.database | quote }} \
+                    -Fc -f "/work/pg-${TS}.dump"
+                  echo "pg-${TS}.dump" > /work/latest.txt
+              env:
+                - name: POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: tenant-secrets
+                      key: POSTGRES_PASSWORD
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+          containers:
+            - name: upload-minio
+              image: {{ .Values.backup.mcImage }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  FILE=$(cat /work/latest.txt)
+                  mc --config-dir /tmp/.mc alias set tenant "{{ .Values.platform.minioEndpoint }}" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
+                  mc --config-dir /tmp/.mc cp "/work/${FILE}" "tenant/{{ $ns }}/backups/daily/${FILE}"
+              env:
+                - name: MINIO_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: tenant-secrets
+                      key: MINIO_ACCESS_KEY
+                - name: MINIO_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: tenant-secrets
+                      key: MINIO_SECRET_KEY
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: work
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+{{- end }}

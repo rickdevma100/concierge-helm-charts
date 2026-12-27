@@ -1,0 +1,167 @@
+{{- $ns := include "concierge-silo.namespace" . -}}
+{{- if .Values.modules.shopping.enabled }}
+# Phase 2 Optional Module: Isolated Playwright/Chromium Shopping MCP (Zepto/Swiggy)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mcp-shopping
+  namespace: {{ $ns }}
+  labels:
+    app: mcp-shopping
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  serviceName: mcp-shopping
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-shopping
+  template:
+    metadata:
+      labels:
+        app: mcp-shopping
+        {{- include "concierge-silo.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: mcp-shopping
+          image: "{{ .Values.modules.shopping.image.repository }}:{{ .Values.modules.shopping.image.tag }}"
+          ports:
+            - name: http
+              containerPort: 8010
+          env:
+            - name: TENANT_SLUG
+              value: {{ .Values.tenantSlug | quote }}
+            - name: APPROVAL_GATE_URL
+              value: "http://mcp-suite.{{ $ns }}.svc.cluster.local:8000"
+            - name: MCP_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: MCP_INTERNAL_TOKEN
+          volumeMounts:
+            - name: browser-profile
+              mountPath: /data/browser-profile
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+  volumeClaimTemplates:
+    - metadata:
+        name: browser-profile
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.storageClass | quote }}
+        resources:
+          requests:
+            storage: {{ .Values.modules.shopping.profileStorageSize | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-shopping
+  namespace: {{ $ns }}
+  labels:
+    app: mcp-shopping
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: mcp-shopping
+  ports:
+    - name: http
+      port: 8010
+      targetPort: http
+{{- end }}
+---
+{{- if .Values.modules.homeAssistant.enabled }}
+# Phase 2 Optional Module: Home Assistant MCP with Entity Allowlist
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-homeassistant
+  namespace: {{ $ns }}
+  labels:
+    app: mcp-homeassistant
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-homeassistant
+  template:
+    metadata:
+      labels:
+        app: mcp-homeassistant
+        {{- include "concierge-silo.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: mcp-homeassistant
+          image: "{{ .Values.modules.homeAssistant.image.repository }}:{{ .Values.modules.homeAssistant.image.tag }}"
+          ports:
+            - name: http
+              containerPort: 8011
+          env:
+            - name: TENANT_SLUG
+              value: {{ .Values.tenantSlug | quote }}
+            - name: HA_BASE_URL
+              value: {{ .Values.modules.homeAssistant.baseUrl | quote }}
+            - name: HA_ALLOWED_ENTITIES
+              value: {{ join "," .Values.modules.homeAssistant.allowedEntities | quote }}
+            - name: APPROVAL_GATE_URL
+              value: "http://mcp-suite.{{ $ns }}.svc.cluster.local:8000"
+            - name: MCP_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: MCP_INTERNAL_TOKEN
+            - name: HA_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: HA_ACCESS_TOKEN
+                  optional: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-homeassistant
+  namespace: {{ $ns }}
+  labels:
+    app: mcp-homeassistant
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: mcp-homeassistant
+  ports:
+    - name: http
+      port: 8011
+      targetPort: http
+{{- end }}

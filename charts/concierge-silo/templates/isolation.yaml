@@ -1,0 +1,108 @@
+{{- $ns := include "concierge-silo.namespace" . -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tenant-silo-isolation
+  namespace: {{ $ns }}
+  labels:
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # 1. Intra-namespace traffic (Hermes <-> MCP Suite <-> Postgres <-> Redis)
+    - from:
+        - podSelector: {}
+    # 2. Ingress controller, Prometheus scraping, and Argo onboarding/offboarding pods
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: argo
+          podSelector:
+            matchLabels:
+              workflow-role: concierge-onboarder
+  egress:
+    # 1. Intra-namespace traffic
+    - to:
+        - podSelector: {}
+    # 2. CoreDNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # 3. Scoped shared platform endpoints ONLY (LLM Router, MinIO, SearXNG — never OpenBao or host LAN)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.platform.namespace | quote }}
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - llm-router
+                  - minio
+                  - searxng
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 9000
+    # 4. Public HTTPS (:443) for Telegram Bot API, Google APIs, Weather APIs — explicitly blocking RFC1918 & link-local
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant-resource-quota
+  namespace: {{ $ns }}
+  labels:
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  hard:
+    requests.cpu: {{ .Values.quota.requestsCpu | quote }}
+    requests.memory: {{ .Values.quota.requestsMemory | quote }}
+    limits.cpu: {{ .Values.quota.limitsCpu | quote }}
+    limits.memory: {{ .Values.quota.limitsMemory | quote }}
+    persistentvolumeclaims: {{ .Values.quota.pvcs | quote }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: tenant-limit-range
+  namespace: {{ $ns }}
+  labels:
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 512Mi

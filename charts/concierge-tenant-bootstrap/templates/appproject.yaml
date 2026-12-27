@@ -1,0 +1,60 @@
+{{- $ns := printf "%s-%s" .Values.namespacePrefix .Values.tenantSlug -}}
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ $ns }}
+  namespace: {{ .Values.argocdNamespace | default "argocd" }}
+  labels:
+    concierge.io/tenant: {{ .Values.tenantSlug | quote }}
+    concierge.io/tier: {{ .Values.tier | quote }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "Isolated Concierge Tenant Project for {{ .Values.tenantSlug }}"
+  sourceRepos:
+    - {{ .Values.gitops.chartsRepo | quote }}
+    - {{ .Values.gitops.gitopsRepo | quote }}
+  destinations:
+    - server: "https://kubernetes.default.svc"
+      namespace: {{ $ns | quote }}
+  # Security boundary: tenant AppProjects NEVER get cluster-scoped resource permissions.
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+    - group: "apps"
+      kind: Deployment
+    - group: "apps"
+      kind: StatefulSet
+    - group: "batch"
+      kind: CronJob
+    - group: "networking.k8s.io"
+      kind: Ingress
+    - group: "networking.k8s.io"
+      kind: NetworkPolicy
+    - group: "external-secrets.io"
+      kind: ExternalSecret
+    - group: "external-secrets.io"
+      kind: SecretStore
+  roles:
+    - name: viewer
+      description: "Read-only access to {{ $ns }} applications"
+      policies:
+        - "p, proj:{{ $ns }}:viewer, applications, get, {{ $ns }}/*, allow"
+    - name: ops
+      description: "Sync and manage {{ $ns }} applications"
+      policies:
+        - "p, proj:{{ $ns }}:ops, applications, get, {{ $ns }}/*, allow"
+        - "p, proj:{{ $ns }}:ops, applications, sync, {{ $ns }}/*, allow"

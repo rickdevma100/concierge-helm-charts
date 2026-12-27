@@ -1,0 +1,6 @@
+apiVersion: v2
+name: concierge-platform
+description: Shared platform services for the multi-tenant Hermes concierge (LLM router, stateless OAuth relay, SearXNG, cloudflared)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

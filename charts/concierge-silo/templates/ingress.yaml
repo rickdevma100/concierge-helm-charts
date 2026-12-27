@@ -1,0 +1,55 @@
+{{- if .Values.ingress.enabled }}
+{{- $ns := include "concierge-silo.namespace" . -}}
+{{- $host := include "concierge-silo.host" . -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tenant-ingress
+  namespace: {{ $ns }}
+  labels:
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+spec:
+  ingressClassName: {{ .Values.ingress.ingressClassName }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /connect
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-suite
+                port:
+                  number: 8000
+          - path: /oauth
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-suite
+                port:
+                  number: 8000
+          - path: /approvals
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-suite
+                port:
+                  number: 8000
+          - path: /telegram
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-suite
+                port:
+                  number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hermes
+                port:
+                  number: {{ .Values.hermes.port }}
+{{- end }}

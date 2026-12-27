@@ -1,0 +1,77 @@
+namespace: concierge-platform
+baseDomain: concierge.example.com
+ingressClassName: public
+
+openbao:
+  server: "http://openbao.concierge-platform.svc.cluster.local:8200"
+  kvPath: "secret"
+  authMountPath: "kubernetes"
+  role: "concierge-platform"
+
+cloudflared:
+  enabled: true
+  image:
+    repository: cloudflare/cloudflared
+    tag: "2025.2.1"
+  replicas: 1
+  ingressServiceUrl: "http://ingress.ingress.svc.cluster.local:80"
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+
+llmRouter:
+  enabled: true
+  image:
+    repository: ghcr.io/rickdevma100/concierge-llm-router
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  port: 8080
+  localLlmBaseUrl: "http://192.168.2.1:9090/v1"
+  localEmbeddingBaseUrl: "http://192.168.2.1:9090/v1"
+  defaultModel: "local-default"
+  maxLocalConcurrency: 2
+  perTenantMaxConcurrency: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+oauthRelay:
+  enabled: true
+  image:
+    repository: ghcr.io/rickdevma100/concierge-oauth-relay
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  port: 8081
+  host: "auth.concierge.example.com"
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+
+searxng:
+  enabled: true
+  image:
+    repository: searxng/searxng
+    tag: "2025.3.1"
+  replicas: 1
+  port: 8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

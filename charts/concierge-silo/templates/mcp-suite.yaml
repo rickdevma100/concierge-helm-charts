@@ -1,0 +1,188 @@
+{{- $ns := include "concierge-silo.namespace" . -}}
+{{- $host := include "concierge-silo.host" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-suite
+  namespace: {{ $ns }}
+  labels:
+    app: mcp-suite
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.mcpSuite.replicas }}
+  selector:
+    matchLabels:
+      app: mcp-suite
+  template:
+    metadata:
+      labels:
+        app: mcp-suite
+        {{- include "concierge-silo.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: mcp-suite
+          image: "{{ .Values.mcpSuite.image.repository }}:{{ .Values.mcpSuite.image.tag }}"
+          imagePullPolicy: {{ .Values.mcpSuite.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.mcpSuite.port }}
+          env:
+            - name: TENANT_SLUG
+              value: {{ .Values.tenantSlug | quote }}
+            - name: TENANT_HOST
+              value: {{ $host | quote }}
+            - name: CLIENT_NAME
+              value: {{ .Values.clientName | quote }}
+            - name: TIMEZONE
+              value: {{ .Values.timezone | quote }}
+            - name: DEFAULT_CURRENCY
+              value: {{ .Values.modules.finance.defaultCurrency | quote }}
+            - name: DEFAULT_CITY
+              value: {{ .Values.modules.dailyLife.city | quote }}
+            - name: POSTGRES_HOST
+              value: "postgres.{{ $ns }}.svc.cluster.local"
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.user | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: POSTGRES_PASSWORD
+            - name: REDIS_HOST
+              value: "redis.{{ $ns }}.svc.cluster.local"
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: REDIS_PASSWORD
+            - name: MINIO_ENDPOINT
+              value: {{ .Values.platform.minioEndpoint | quote }}
+            - name: MINIO_BUCKET
+              value: {{ $ns | quote }}
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: MINIO_ACCESS_KEY
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: MINIO_SECRET_KEY
+            - name: SEARXNG_URL
+              value: {{ .Values.platform.searxngUrl | quote }}
+            - name: LLM_ROUTER_URL
+              value: {{ .Values.platform.llmRouterUrl | quote }}
+            - name: EMBEDDING_MODEL
+              value: {{ .Values.llm.embeddingModel | quote }}
+            - name: LLM_ROUTER_TENANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: LLM_ROUTER_TENANT_TOKEN
+            - name: MCP_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: MCP_INTERNAL_TOKEN
+            - name: APPROVAL_HMAC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: APPROVAL_HMAC_SECRET
+            - name: OAUTH_DB_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: OAUTH_DB_ENCRYPTION_KEY
+            - name: OAUTH_RELAY_URL
+              value: {{ .Values.platform.oauthRelayUrl | quote }}
+            - name: OAUTH_RELAY_HMAC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: OAUTH_RELAY_HMAC_SECRET
+            - name: GOOGLE_OAUTH_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: GOOGLE_OAUTH_CLIENT_ID
+                  optional: true
+            - name: GOOGLE_OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: GOOGLE_OAUTH_CLIENT_SECRET
+                  optional: true
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: TELEGRAM_BOT_TOKEN
+                  optional: true
+            - name: TELEGRAM_ALLOWED_USER_ID
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: TELEGRAM_ALLOWED_USER_ID
+                  optional: true
+            - name: ENABLE_PRODUCTIVITY
+              value: {{ .Values.modules.productivity.enabled | quote }}
+            - name: ENABLE_FINANCE
+              value: {{ .Values.modules.finance.enabled | quote }}
+            - name: ENABLE_RESEARCH
+              value: {{ .Values.modules.research.enabled | quote }}
+            - name: ENABLE_DAILYLIFE
+              value: {{ .Values.modules.dailyLife.enabled | quote }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.mcpSuite.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-suite
+  namespace: {{ $ns }}
+  labels:
+    app: mcp-suite
+    {{- include "concierge-silo.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: mcp-suite
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
