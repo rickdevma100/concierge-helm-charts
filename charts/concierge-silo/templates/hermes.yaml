@@ -30,6 +30,7 @@ data:
       - browser
       - file
     # Security boundary #2: immutable fail-closed pre_tool_call guardrail hook.
+    hooks_auto_accept: true
     hooks:
       pre_tool_call:
         - matcher: ".*"
@@ -117,7 +118,7 @@ spec:
       containers:
         - name: hermes
           image: "{{ .Values.hermes.image.repository }}:{{ .Values.hermes.image.tag }}"
-          imagePullPolicy: {{ .Values.hermes.image.pullPolicy }}
+          imagePullPolicy: Always
           ports:
             - name: dashboard
               containerPort: {{ .Values.hermes.port }}
@@ -126,6 +127,19 @@ spec:
               value: "/opt/data"
             - name: HERMES_DASHBOARD
               value: "true"
+            - name: HERMES_DASHBOARD_HOST
+              value: "0.0.0.0"
+            - name: HERMES_DASHBOARD_PORT
+              value: {{ .Values.hermes.port | quote }}
+            - name: HERMES_ACCEPT_HOOKS
+              value: "1"
+            - name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME
+              value: {{ .Values.tenantSlug | quote }}
+            - name: HERMES_DASHBOARD_BASIC_AUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: HERMES_DASHBOARD_TOKEN
             - name: TZ
               value: {{ .Values.timezone | quote }}
             - name: OPENAI_BASE_URL
