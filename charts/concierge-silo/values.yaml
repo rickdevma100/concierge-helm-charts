@@ -9,6 +9,7 @@ ingress:
   enabled: true
   ingressClassName: public
   host: "" # Defaults to <tenantSlug>.<baseDomain>
+  publicUrl: "" # Defaults to https://<host>
 
 storageClass: microk8s-hostpath
 
@@ -32,18 +33,22 @@ hermes:
   image:
     repository: ghcr.io/rickdevma100/concierge-hermes-hardened
     tag: latest
-    pullPolicy: IfNotPresent
-  port: 9119
+    pullPolicy: Always
+  port: 9120
   storageSize: 5Gi
   telegramEnabled: true
   whatsappEnabled: false
+  trustedProxies:
+    - "10.0.0.0/8"
+    - "172.16.0.0/12"
+    - "192.168.0.0/16"
   resources:
     requests:
       cpu: 100m
-      memory: 256Mi
+      memory: 384Mi
     limits:
       cpu: "1"
-      memory: 1Gi
+      memory: 1536Mi
 
 mcpSuite:
   image:

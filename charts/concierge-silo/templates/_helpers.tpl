@@ -10,6 +10,14 @@
 {{- end -}}
 {{- end -}}
 
+{{- define "concierge-silo.publicUrl" -}}
+{{- if .Values.ingress.publicUrl -}}
+{{- .Values.ingress.publicUrl -}}
+{{- else -}}
+{{- printf "https://%s" (include "concierge-silo.host" .) -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "concierge-silo.labels" -}}
 app.kubernetes.io/part-of: concierge-silo
 app.kubernetes.io/managed-by: {{ .Release.Service }}

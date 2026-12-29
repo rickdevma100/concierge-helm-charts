@@ -2,5 +2,5 @@ apiVersion: v2
 name: concierge-silo
 description: Complete isolated per-tenant Hermes Personal Concierge silo (Postgres pgvector, Redis, hardened Hermes Agent, MCP Suite, Approval Gate, ESO, NetworkPolicy)
 type: application
-version: 0.2.1
-appVersion: "1.1.1"
+version: 0.3.0
+appVersion: "1.2.0"

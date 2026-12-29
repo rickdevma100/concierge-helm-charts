@@ -1,4 +1,5 @@
 {{- $ns := include "concierge-silo.namespace" . -}}
+{{- $publicUrl := include "concierge-silo.publicUrl" . -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -14,10 +15,16 @@ data:
       provider: openai
       name: {{ .Values.llm.model | quote }}
       base_url: {{ .Values.platform.llmRouterUrl | quote }}
-    dashboard:
+    webapp:
       enabled: true
       host: "0.0.0.0"
       port: {{ .Values.hermes.port }}
+      public_url: {{ $publicUrl | quote }}
+    dashboard:
+      trusted_proxies:
+        {{- range .Values.hermes.trustedProxies }}
+        - {{ . | quote }}
+        {{- end }}
     gateways:
       telegram:
         enabled: {{ .Values.hermes.telegramEnabled }}
@@ -120,19 +127,18 @@ spec:
           image: "{{ .Values.hermes.image.repository }}:{{ .Values.hermes.image.tag }}"
           imagePullPolicy: Always
           ports:
-            - name: dashboard
+            - name: webapp
               containerPort: {{ .Values.hermes.port }}
           env:
             - name: HERMES_HOME
               value: "/opt/data"
-            - name: HERMES_DASHBOARD
-              value: "true"
-            - name: HERMES_DASHBOARD_HOST
-              value: "0.0.0.0"
-            - name: HERMES_DASHBOARD_PORT
-              value: {{ .Values.hermes.port | quote }}
             - name: HERMES_ACCEPT_HOOKS
               value: "1"
+            - name: HERMES_DASHBOARD_SESSION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: HERMES_DASHBOARD_TOKEN
             - name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME
               value: {{ .Values.tenantSlug | quote }}
             - name: HERMES_DASHBOARD_BASIC_AUTH_PASSWORD
@@ -184,12 +190,12 @@ spec:
               mountPath: /tmp
           readinessProbe:
             tcpSocket:
-              port: dashboard
+              port: webapp
             initialDelaySeconds: 10
             periodSeconds: 10
           livenessProbe:
             tcpSocket:
-              port: dashboard
+              port: webapp
             initialDelaySeconds: 30
             periodSeconds: 20
           securityContext:
@@ -230,6 +236,6 @@ spec:
   selector:
     app: hermes
   ports:
-    - name: dashboard
+    - name: webapp
       port: {{ .Values.hermes.port }}
-      targetPort: dashboard
+      targetPort: webapp
