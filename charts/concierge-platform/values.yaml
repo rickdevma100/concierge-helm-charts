@@ -28,9 +28,10 @@ llmRouter:
   image:
     repository: ghcr.io/rickdevma100/concierge-llm-router
     tag: latest
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
   replicas: 1
   port: 8080
+  upstreamProvider: "local"
   localLlmBaseUrl: "http://192.168.2.1:9090/v1"
   localEmbeddingBaseUrl: "http://192.168.2.1:9090/v1"
   defaultModel: "local-default"
