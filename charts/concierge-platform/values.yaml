@@ -9,7 +9,7 @@ openbao:
   role: "concierge-platform"
 
 cloudflared:
-  enabled: true
+  enabled: false
   image:
     repository: cloudflare/cloudflared
     tag: "2025.2.1"

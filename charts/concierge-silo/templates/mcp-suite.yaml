@@ -24,6 +24,40 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+      initContainers:
+        - name: db-migrate
+          image: "{{ .Values.mcpSuite.image.repository }}:{{ .Values.mcpSuite.image.tag }}"
+          imagePullPolicy: {{ .Values.mcpSuite.image.pullPolicy }}
+          command: ["alembic", "-c", "/app/migrations/alembic.ini", "upgrade", "head"]
+          env:
+            - name: POSTGRES_HOST
+              value: "postgres.{{ $ns }}.svc.cluster.local"
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.user | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
       containers:
         - name: mcp-suite
           image: "{{ .Values.mcpSuite.image.repository }}:{{ .Values.mcpSuite.image.tag }}"
@@ -145,6 +179,20 @@ spec:
               value: {{ .Values.modules.research.enabled | quote }}
             - name: ENABLE_DAILYLIFE
               value: {{ .Values.modules.dailyLife.enabled | quote }}
+            - name: ENABLE_BROWSING
+              value: {{ ((.Values.modules.browsing | default dict).enabled | default false) | quote }}
+            - name: BROWSING_RETENTION_DAYS
+              value: {{ ((.Values.modules.browsing | default dict).retentionDays | default 180) | quote }}
+            - name: BROWSING_FETCH_ENABLED
+              value: {{ if hasKey (.Values.modules.browsing | default dict) "fetchEnabled" }}{{ .Values.modules.browsing.fetchEnabled | quote }}{{ else }}"true"{{ end }}
+            - name: BROWSING_DENYLIST_DOMAINS
+              value: {{ join "," ((.Values.modules.browsing | default dict).denylistDomains | default list) | quote }}
+            - name: BROWSING_INGEST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tenant-secrets
+                  key: BROWSING_INGEST_TOKEN
+                  optional: true
           readinessProbe:
             httpGet:
               path: /healthz

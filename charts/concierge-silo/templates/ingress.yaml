@@ -45,6 +45,15 @@ spec:
                 name: mcp-suite
                 port:
                   number: 8000
+          {{- if (.Values.modules.browsing | default dict).enabled }}
+          - path: /api/browsing
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-suite
+                port:
+                  number: 8000
+          {{- end }}
           - path: /
             pathType: Prefix
             backend:

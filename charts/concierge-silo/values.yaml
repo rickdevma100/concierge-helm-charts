@@ -112,6 +112,11 @@ modules:
     enabled: true
     morningBriefingCron: "0 8 * * *"
     city: "Bengaluru"
+  browsing:
+    enabled: false
+    retentionDays: 180
+    fetchEnabled: true
+    denylistDomains: []
   shopping:
     enabled: false
     image:
