@@ -61,6 +61,11 @@ jobs:
             if [ -d "$chart" ]; then
               CHART_NAME=$(helm show chart "$chart" | grep -E "^name:" | awk '{print $2}')
               CHART_VERSION=$(helm show chart "$chart" | grep -E "^version:" | awk '{print $2}')
+              OCI_REF="oci://${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.CHART_NAMESPACE }}/${CHART_NAME}"
+              if helm show chart "$OCI_REF" --version "$CHART_VERSION" >/dev/null 2>&1; then
+                echo "Skipping $CHART_NAME version $CHART_VERSION (already published in GHCR)."
+                continue
+              fi
               echo "Packaging $CHART_NAME version $CHART_VERSION..."
               helm package "$chart" --version "$CHART_VERSION"
               helm push "${CHART_NAME}-${CHART_VERSION}.tgz" "oci://${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.CHART_NAMESPACE }}"

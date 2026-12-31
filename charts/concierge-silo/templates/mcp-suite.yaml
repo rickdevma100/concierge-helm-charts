@@ -10,6 +10,8 @@ metadata:
     {{- include "concierge-silo.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.mcpSuite.replicas }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: mcp-suite

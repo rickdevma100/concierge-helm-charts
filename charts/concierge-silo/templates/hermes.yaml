@@ -121,6 +121,9 @@ spec:
       labels:
         app: hermes
         {{- include "concierge-silo.labels" . | nindent 8 }}
+      annotations:
+        checksum/skills: {{ include (print $.Template.BasePath "/hermes-skills-cm.yaml") . | sha256sum | quote }}
+        checksum/config: {{ dict "llm" .Values.llm "platform" .Values.platform "hermes" .Values.hermes "modules" .Values.modules "publicUrl" $publicUrl "timezone" .Values.timezone | toJson | sha256sum | quote }}
     spec:
       automountServiceAccountToken: false
       securityContext:
